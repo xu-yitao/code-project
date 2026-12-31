@@ -1,0 +1,90 @@
+# @package _global_
+# 8GB 单卡冒烟测试配置：仅验证数据链路能否跑通，不代表论文效果。
+# 论文/官方配置请看 config/experiment/co3d.yaml。
+
+defaults:
+  - /dataset@_group_.co3d: co3d
+  - override /model/encoder: anysplat
+  - override /model/encoder/backbone: croco
+  - override /loss: [mse, lpips, depth_consis]
+
+wandb:
+  name: co3d_smoke
+  tags: [co3d, smoke, 8gb]
+
+model:
+  encoder:
+    gs_params_head_type: dpt_gs
+    pose_free: true
+    intrinsics_embed_loc: encoder
+    intrinsics_embed_type: token
+    pretrained_weights: ''
+    voxel_size: 0.002
+    pred_pose: true
+    anchor_feat_dim: 128
+    gs_prune: false
+    pred_head_type: depth
+    freeze_backbone: true
+    distill: true
+    render_conf: false
+    conf_threshold: 0.1
+    freeze_module: patch_embed
+    voxelize: true
+    intermediate_layer_idx: [4, 11, 17, 23]
+
+dataset:
+  co3d:
+    input_image_shape: [224, 224]
+    view_sampler:
+      num_context_views: 2
+      num_target_views: 1
+      min_distance_between_context_views: 8
+      max_distance_between_context_views: 64
+      max_img_per_gpu: 2
+    avg_pose: false
+    intr_augment: false
+    normalize_by_pts3d: false
+    rescale_to_1cube: false
+
+optimizer:
+  lr: 2e-4
+  warm_up_steps: 10
+  backbone_lr_multiplier: 0.1
+
+data_loader:
+  train:
+    batch_size: 1
+
+trainer:
+  max_steps: 50
+  val_check_interval: 25
+  num_nodes: 1
+  accumulate_grad_batches: 1
+  precision: bf16-mixed
+
+checkpointing:
+  load: null
+  every_n_train_steps: 25
+  save_weights_only: true
+  save_top_k: 1
+
+train:
+  pose_loss_alpha: 1.0
+  pose_loss_delta: 1.0
+  cxt_depth_weight: 0.0
+  weight_pose: 10.0
+  weight_depth: 0.0
+  weight_normal: 0.0
+
+loss:
+  mse:
+    conf: false
+  lpips:
+    conf: false
+  depth_consis:
+    weight: 0.1
+    loss_type: MSE
+
+hydra:
+  run:
+    dir: output/exp_${wandb.name}/${now:%Y-%m-%d_%H-%M-%S}
